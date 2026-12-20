@@ -54,7 +54,7 @@
     "node": ">=22.19.0"
   },
   "bin": {
-    "pi-overnight": "dist/cli.js"
+    "pi-overnight": "dist/bin.js"
   },
   "exports": {
     ".": {

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { Writable } from "node:stream";
 import { createInterface } from "node:readline";
 import { loadConfig } from "./config.js";
 import { Ledger } from "./ledger.js";
@@ -16,23 +15,53 @@ import { renderDashboard } from "./watch.js";
 import { pathsFor } from "./paths.js";
 import { createKeyfile, open, unlockKeyfile, type Keyfile } from "./vault.js";
 
+/** Reads a secret from the terminal, echoing one `*` per character so it is obvious that typing registers. */
 async function askHidden(question: string): Promise<string> {
   if (process.env.PI_OVERNIGHT_PASSPHRASE) return process.env.PI_OVERNIGHT_PASSPHRASE;
-  let muted = false;
-  const out = new Writable({
-    write(chunk, _enc, cb) {
-      if (!muted) process.stderr.write(chunk);
-      cb();
-    },
-  });
-  const rl = createInterface({ input: process.stdin, output: out, terminal: true });
-  return new Promise((resolve) => {
-    rl.question(question, (answer) => {
-      rl.close();
-      process.stderr.write("\n");
-      resolve(answer);
+  const stdin = process.stdin;
+  if (!stdin.isTTY) {
+    // piped input: read one line, nothing to echo
+    return new Promise((resolve) => {
+      const rl = createInterface({ input: stdin, terminal: false });
+      rl.once("line", (line) => {
+        rl.close();
+        resolve(line);
+      });
     });
-    muted = true;
+  }
+  return new Promise((resolve) => {
+    process.stderr.write(`${question}(typing is hidden; a * appears for each character) `);
+    let buf = "";
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding("utf8");
+    const done = (): void => {
+      stdin.setRawMode(false);
+      stdin.pause();
+      stdin.off("data", onData);
+      process.stderr.write("\n");
+      resolve(buf);
+    };
+    const onData = (chunk: string): void => {
+      for (const c of chunk) {
+        if (c === "\r" || c === "\n" || c === "\u0004") return done();
+        if (c === "\u0003") {
+          stdin.setRawMode(false);
+          process.stderr.write("\n");
+          process.exit(130);
+        }
+        if (c === "\u007f" || c === "\b") {
+          if (buf.length) {
+            buf = buf.slice(0, -1);
+            process.stderr.write("\b \b");
+          }
+        } else if (c >= " ") {
+          buf += c;
+          process.stderr.write("*");
+        }
+      }
+    };
+    stdin.on("data", onData);
   });
 }
 
@@ -47,7 +76,7 @@ if (cmd === "vault" && sub === "init") {
   writeFileSync(paths.keyfile, JSON.stringify(createKeyfile(pass), null, 2) + "\n");
   console.log(`wrote ${paths.keyfile}. Commit it; it is useless without the passphrase.`);
 } else if (cmd === "vault" && sub === "open" && arg) {
-  const keyfile = JSON.parse(readFileSync(paths.keyfile, "utf8")) as Keyfile;
+  const keyfile: Keyfile = readKeyfile(paths);
   const key = unlockKeyfile(keyfile, await askHidden("Passphrase: "));
   process.stdout.write(open(key, readFileSync(arg)));
 } else if (cmd === "secrets" && sub === "set" && arg) {
