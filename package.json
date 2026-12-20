@@ -1,0 +1,64 @@
+{
+  "name": "pi-overnight",
+  "version": "0.0.1",
+  "description": "Harness for Perpetual Development",
+  "type": "module",
+  "license": "MIT",
+  "author": "theabbie",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theabbie/pi-overnight.git"
+  },
+  "homepage": "https://github.com/theabbie/pi-overnight#readme",
+  "bugs": {
+    "url": "https://github.com/theabbie/pi-overnight/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-coding-agent"
+  ],
+  "files": [
+    "dist",
+    "scripts",
+    "extension.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "pi": {
+    "extensions": [
+      "./extension.ts"
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepublishOnly": "npm run build && npm run check && npm test"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^0.80.6",
+    "@types/node": "^24.12.0",
+    "tsx": "^4.20.6",
+    "typebox": "^1.1.38",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "bin": {
+    "pi-overnight": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  }
+}
