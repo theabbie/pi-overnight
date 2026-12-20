@@ -90,6 +90,17 @@ npx pi-overnight epochs              # the filmstrip of finished work
 npx pi-overnight stop
 ```
 
+## Releasing
+
+Releases are tags, created through the API, never `git push`:
+
+```bash
+# bump "version" in package.json and land it, wait for CI, then:
+node scripts/gh-api-tag.mjs          # tags v<version> at the default branch head
+```
+
+The script refuses to tag unless CI is green on that commit and the tag does not exist. The tag triggers `.github/workflows/publish.yml`, which rebuilds, tests and runs `npm publish` using npm trusted publishing (OIDC), so no npm token is stored anywhere. One-time setup on the maintainer's machine: `npm trust github pi-overnight --file publish.yml --repo <owner>/<repo> --allow-publish`.
+
 ## Provenance
 
 The session experiment that motivated this was run with the alternate VCS at https://entire.com/et/abbie/itzu.
